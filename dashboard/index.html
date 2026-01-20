@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Job Queue Dashboard</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', 'Courier New', monospace;
+      background: #1e1e1e;
+      color: #d4d4d4;
+      min-height: 100vh;
+      overflow-y: auto;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 20px;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #252526;
+      padding: 24px;
+      border-radius: 8px;
+      margin-bottom: 24px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+      border: 1px solid #3e3e42;
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      font-size: 28px;
+      font-weight: 700;
+      color: #cccccc;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .config {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    input {
+      padding: 10px 14px;
+      border: 1px solid #3e3e42;
+      border-radius: 4px;
+      font-size: 14px;
+      background: #1e1e1e;
+      color: #d4d4d4;
+      transition: border-color 0.2s;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: #858585;
+      box-shadow: 0 0 4px rgba(133,133,133,0.2);
+    }
+
+    input::placeholder {
+      color: #6a6a6a;
+    }
+
+    button {
+      padding: 10px 20px;
+      background: #2d2d30;
+      color: #cccccc;
+      border: 1px solid #3e3e42;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    button:hover {
+      background: #3e3e42;
+      border-color: #858585;
+      transform: translateY(-1px);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    button.secondary {
+      background: #2d2d30;
+      border-color: #6a6a6a;
+    }
+
+    button.secondary:hover {
+      background: #3e3e42;
+      border-color: #858585;
+    }
+
+    button.danger {
+      background: #2d2d30;
+      border-color: #cc6666;
+      color: #cc6666;
+    }
+
+    button.danger:hover {
+      background: #3e2d2d;
+      border-color: #dd7777;
+      color: #dd7777;
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .status.connected {
+      background: #1e1e1e;
+      color: #89d185;
+      border: 1px solid #89d185;
+    }
+
+    .status.connecting {
+      background: #1e1e1e;
+      color: #dcdcaa;
+      border: 1px solid #dcdcaa;
+    }
+
+    .status.disconnected {
+      background: #1e1e1e;
+      color: #f48771;
+      border: 1px solid #f48771;
+    }
+
+    .status.connected::before {
+      content: '●';
+      color: #89d185;
+      font-size: 10px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: #252526;
+      padding: 24px;
+      border-radius: 8px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+      border: 1px solid #3e3e42;
+      transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+      cursor: pointer;
+    }
+
+    .stat-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 12px rgba(0,0,0,0.4);
+      border-color: #6a6a6a;
+    }
+
+    .stat-card h3 {
+      font-size: 12px;
+      color: #858585;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      font-weight: 600;
+    }
+
+    .stat-card .value {
+      font-size: 36px;
+      font-weight: 700;
+    }
+
+    .stat-card.pending .value { color: #dcdcaa; }
+    .stat-card.running .value { color: #4ec9b0; }
+    .stat-card.completed .value { color: #89d185; }
+    .stat-card.failed .value { color: #f48771; }
+    .stat-card.dlq .value { color: #c586c0; }
+
+    .jobs-section {
+      background: #252526;
+      padding: 24px;
+      border-radius: 8px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+      border: 1px solid #3e3e42;
+      margin-bottom: 24px;
+    }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .section-header h2 {
+      font-size: 20px;
+      font-weight: 700;
+      color: #cccccc;
+    }
+
+    .filters {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .search-box {
+      padding: 8px 12px;
+      border: 1px solid #3e3e42;
+      border-radius: 4px;
+      font-size: 14px;
+      width: 250px;
+      background: #1e1e1e;
+      color: #d4d4d4;
+    }
+
+    .search-box:focus {
+      outline: none;
+      border-color: #858585;
+      box-shadow: 0 0 4px rgba(133,133,133,0.2);
+    }
+
+    .search-box::placeholder {
+      color: #6a6a6a;
+    }
+
+    .filter-badge {
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      border: 1px solid #3e3e42;
+    }
+
+    .filter-badge.active {
+      background: #1e1e1e;
+      color: #cccccc;
+      border-color: #858585;
+    }
+
+    .filter-badge:not(.active) {
+      background: #252526;
+      color: #858585;
+      border-color: #3e3e42;
+    }
+
+    .filter-badge:not(.active):hover {
+      background: #2d2d30;
+      border-color: #6a6a6a;
+      color: #b3b3b3;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .scrollable-table-container {
+      max-height: 500px;
+      overflow-y: auto;
+      border: 1px solid #3e3e42;
+      border-radius: 8px;
+      margin-top: 12px;
+    }
+
+    .scrollable-table-container thead {
+      position: sticky;
+      top: 0;
+      background: #252526;
+      z-index: 10;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    }
+
+    th, td {
+      padding: 14px;
+      text-align: left;
+      border-bottom: 1px solid #3e3e42;
+    }
+
+    th {
+      font-weight: 600;
+      color: #858585;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      background: #252526;
+    }
+
+    tr {
+      transition: background 0.2s;
+    }
+
+    tr:hover {
+      background: #2d2d30;
+      cursor: pointer;
+    }
+
+    td {
+      color: #d4d4d4;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .badge.pending { background: #252526; color: #dcdcaa; border: 1px solid #dcdcaa; }
+    .badge.running { background: #252526; color: #4ec9b0; border: 1px solid #4ec9b0; }
+    .badge.completed { background: #252526; color: #89d185; border: 1px solid #89d185; }
+    .badge.failed { background: #252526; color: #f48771; border: 1px solid #f48771; }
+    .badge.dlq { background: #252526; color: #c586c0; border: 1px solid #c586c0; }
+
+    .error {
+      background: #252526;
+      color: #f48771;
+      padding: 16px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      border-left: 4px solid #f48771;
+      border: 1px solid #f48771;
+    }
+
+    .loading {
+      text-align: center;
+      padding: 40px;
+      color: #858585;
+    }
+
+    .empty {
+      text-align: center;
+      padding: 60px 20px;
+      color: #6a6a6a;
+    }
+
+    .empty-icon {
+      font-size: 48px;
+      margin-bottom: 16px;
+    }
+
+    /* Modal Styles */
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      animation: fadeIn 0.2s;
+      overflow-y: auto;
+      padding: 20px;
+    }
+
+    .modal.active {
+      display: flex;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .modal-content {
+      background: #252526;
+      border-radius: 8px;
+      padding: 32px;
+      max-width: 700px;
+      width: 90%;
+      max-height: 90vh;
+      overflow-y: auto;
+      overflow-x: hidden;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+      border: 1px solid #3e3e42;
+      animation: slideUp 0.3s;
+      position: relative;
+    }
+
+    @keyframes slideUp {
+      from {
+        transform: translateY(20px);
+        opacity: 0;
+      }
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 2px solid #333;
+    }
+
+    .modal-header h2 {
+      font-size: 24px;
+      font-weight: 700;
+      color: #cccccc;
+    }
+
+    .close-btn {
+      background: none;
+      border: none;
+      font-size: 28px;
+      color: #858585;
+      cursor: pointer;
+      padding: 0;
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 4px;
+      transition: all 0.2s;
+    }
+
+    .close-btn:hover {
+      background: #2d2d30;
+      color: #cccccc;
+    }
+
+    .modal-body {
+      margin-bottom: 24px;
+    }
+
+    .detail-row {
+      display: flex;
+      padding: 12px 0;
+      border-bottom: 1px solid #3e3e42;
+    }
+
+    .detail-row:last-child {
+      border-bottom: none;
+    }
+
+    .detail-label {
+      font-weight: 600;
+      color: #858585;
+      width: 150px;
+      flex-shrink: 0;
+    }
+
+    .detail-value {
+      color: #d4d4d4;
+      flex: 1;
+      word-break: break-word;
+    }
+
+    .detail-value pre {
+      background: #1e1e1e;
+      padding: 12px;
+      border-radius: 4px;
+      overflow-x: auto;
+      overflow-y: auto;
+      max-height: 300px;
+      font-size: 12px;
+      margin-top: 8px;
+      border: 1px solid #3e3e42;
+      color: #d4d4d4;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    .form-group label {
+      display: block;
+      font-weight: 600;
+      color: #858585;
+      margin-bottom: 8px;
+      font-size: 14px;
+    }
+
+    .form-group input,
+    .form-group textarea {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1px solid #3e3e42;
+      border-radius: 4px;
+      font-size: 14px;
+      font-family: inherit;
+      background: #1e1e1e;
+      color: #d4d4d4;
+    }
+
+    .form-group input:focus,
+    .form-group textarea:focus {
+      outline: none;
+      border-color: #858585;
+      box-shadow: 0 0 4px rgba(133,133,133,0.2);
+    }
+
+    .form-group textarea {
+      min-height: 120px;
+      resize: vertical;
+    }
+
+    .form-group small {
+      display: block;
+      margin-top: 6px;
+      color: #6a6a6a;
+      font-size: 12px;
+    }
+
+    .form-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: flex-end;
+      margin-top: 24px;
+    }
+
+    .toast {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: #252526;
+      padding: 16px 24px;
+      border-radius: 8px;
+      box-shadow: 0 10px 15px rgba(0,0,0,0.5);
+      border: 1px solid #3e3e42;
+      z-index: 2000;
+      animation: slideInRight 0.3s;
+      max-width: 400px;
+    }
+
+    @keyframes slideInRight {
+      from {
+        transform: translateX(400px);
+        opacity: 0;
+      }
+      to {
+        transform: translateX(0);
+        opacity: 1;
+      }
+    }
+
+    .toast.success {
+      border-left: 4px solid #89d185;
+      border-color: #89d185;
+    }
+
+    .toast.error {
+      border-left: 4px solid #f48771;
+      border-color: #f48771;
+    }
+
+    .toast-message {
+      font-weight: 600;
+      color: #d4d4d4;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="header-top">
+        <h1>🚀 Job Queue Dashboard <span id="connectionStatus" class="status disconnected">Disconnected</span></h1>
+        <div class="header-actions">
+          <a href="/dashboard/testing.html" style="padding: 8px 16px; background: #1a1a1a; color: #ffffff; text-decoration: none; border: 1px solid #333; border-radius: 4px; font-size: 12px;">🧪 Testing & Monitoring</a>
+          <button id="createJobBtn" class="secondary">➕ Create Job</button>
+          <button id="refreshBtn">🔄 Refresh</button>
+        </div>
+      </div>
+      <div class="config">
+        <input type="text" id="apiUrl" placeholder="API URL" value="http://localhost:3000">
+        <input type="text" id="apiKey" placeholder="API Key" value="">
+        <button id="connectBtn">Connect</button>
+        <button id="autoRefreshBtn">Auto Refresh: ON</button>
+      </div>
+    </header>
+
+    <div id="error" style="display: none;" class="error"></div>
+
+    <div class="stats" id="stats"></div>
+
+    <div class="jobs-section">
+      <div class="section-header">
+        <h2>📋 Recent Jobs</h2>
+        <div class="filters">
+          <input type="text" id="searchBox" class="search-box" placeholder="🔍 Search by ID...">
+          <div class="filter-badge active" data-filter="all">All</div>
+          <div class="filter-badge" data-filter="PENDING">Pending</div>
+          <div class="filter-badge" data-filter="RUNNING">Running</div>
+          <div class="filter-badge" data-filter="COMPLETED">Completed</div>
+          <div class="filter-badge" data-filter="FAILED">Failed</div>
+        </div>
+      </div>
+      <div id="jobsTable"></div>
+    </div>
+
+    <div class="jobs-section">
+      <div class="section-header">
+        <h2>💀 Dead Letter Queue (DLQ)</h2>
+      </div>
+      <div id="dlqTable"></div>
+    </div>
+  </div>
+
+  <!-- Job Detail Modal -->
+  <div id="jobDetailModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Job Details</h2>
+        <button class="close-btn" onclick="closeJobDetail()">&times;</button>
+      </div>
+      <div class="modal-body" id="jobDetailContent">
+        <div class="loading">Loading...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create Job Modal -->
+  <div id="createJobModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Create New Job</h2>
+        <button class="close-btn" onclick="closeCreateJob()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="createJobForm">
+          <div class="form-group">
+            <label for="jobPayload">Job Payload (JSON)</label>
+            <textarea id="jobPayload" placeholder='{"action": "process_file", "filename": "document.pdf"}'></textarea>
+            <small>Enter valid JSON. Use "shouldFail": true to test failure scenarios.</small>
+          </div>
+          <div class="form-group">
+            <label for="idempotencyKey">Idempotency Key (Optional)</label>
+            <input type="text" id="idempotencyKey" placeholder="unique-key-123">
+            <small>Prevents duplicate jobs if the same key is used.</small>
+          </div>
+          <div class="form-group">
+            <label for="maxAttempts">Max Attempts</label>
+            <input type="number" id="maxAttempts" value="3" min="1" max="10">
+            <small>Number of retry attempts before moving to DLQ (default: 3).</small>
+          </div>
+          <div class="form-actions">
+            <button type="button" onclick="closeCreateJob()">Cancel</button>
+            <button type="submit" class="secondary">Create Job</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="/dashboard/dashboard.js"></script>
+</body>
+</html>

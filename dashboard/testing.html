@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Testing & Monitoring - Job Queue</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', 'Courier New', monospace;
+      background: #1e1e1e;
+      color: #d4d4d4;
+      min-height: 100vh;
+      overflow-y: auto;
+    }
+
+    .container {
+      max-width: 1800px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    .header {
+      background: #252526;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      border: 1px solid #3e3e42;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .header h1 {
+      color: #cccccc;
+      font-size: 24px;
+    }
+
+    .nav {
+      display: flex;
+      gap: 10px;
+    }
+
+    .nav a {
+      padding: 8px 16px;
+      background: #252526;
+      color: #d4d4d4;
+      text-decoration: none;
+      border: 1px solid #3e3e42;
+      border-radius: 4px;
+      transition: all 0.2s;
+    }
+
+    .nav a:hover {
+      background: #2d2d30;
+      border-color: #6a6a6a;
+    }
+
+    .nav a.active {
+      background: #1e1e1e;
+      border-color: #858585;
+      color: #cccccc;
+    }
+
+    .connection-bar {
+      background: #252526;
+      padding: 16px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      border: 1px solid #3e3e42;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .status-indicator {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .status-indicator.connected {
+      background: #89d185;
+      box-shadow: 0 0 4px #89d185;
+    }
+
+    .status-indicator.disconnected {
+      background: #f48771;
+      box-shadow: 0 0 4px #f48771;
+    }
+
+    .connection-bar input {
+      padding: 8px 12px;
+      background: #1e1e1e;
+      border: 1px solid #3e3e42;
+      border-radius: 4px;
+      color: #d4d4d4;
+      font-size: 12px;
+      width: 200px;
+    }
+
+    .connection-bar input:focus {
+      outline: none;
+      border-color: #858585;
+    }
+
+    .connection-bar button {
+      padding: 8px 16px;
+      background: #252526;
+      color: #cccccc;
+      border: 1px solid #3e3e42;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+
+    .connection-bar button:hover {
+      background: #2d2d30;
+      border-color: #858585;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 1400px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: #252526;
+      padding: 24px;
+      border-radius: 8px;
+      border: 1px solid #3e3e42;
+    }
+
+    .card h2 {
+      color: #cccccc;
+      margin-bottom: 20px;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .scenario-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .scenario-btn {
+      padding: 12px;
+      background: #1e1e1e;
+      border: 1px solid #3e3e42;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: left;
+    }
+
+    .scenario-btn:hover {
+      background: #2d2d30;
+      border-color: #6a6a6a;
+      transform: translateY(-2px);
+    }
+
+    .scenario-btn h3 {
+      color: #cccccc;
+      font-size: 14px;
+      margin-bottom: 4px;
+    }
+
+    .scenario-btn p {
+      color: #858585;
+      font-size: 11px;
+    }
+
+    .scenario-btn.running {
+      border-color: #4ec9b0;
+      background: #1e2a2a;
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-group label {
+      display: block;
+      color: #858585;
+      margin-bottom: 8px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .form-group input,
+    .form-group textarea,
+    .form-group select {
+      width: 100%;
+      padding: 10px;
+      background: #1e1e1e;
+      border: 1px solid #3e3e42;
+      border-radius: 4px;
+      color: #d4d4d4;
+      font-family: inherit;
+      font-size: 12px;
+    }
+
+    .form-group input:focus,
+    .form-group textarea:focus,
+    .form-group select:focus {
+      outline: none;
+      border-color: #858585;
+      box-shadow: 0 0 4px rgba(133,133,133,0.2);
+    }
+
+    .form-group textarea {
+      min-height: 80px;
+      resize: vertical;
+    }
+
+    .btn {
+      padding: 10px 20px;
+      background: #252526;
+      color: #cccccc;
+      border: 1px solid #3e3e42;
+      border-radius: 4px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 14px;
+      transition: all 0.2s;
+    }
+
+    .btn:hover {
+      background: #2d2d30;
+      border-color: #858585;
+    }
+
+    .btn.primary {
+      background: #1e1e1e;
+      border-color: #89d185;
+      color: #89d185;
+    }
+
+    .btn.primary:hover {
+      background: #252526;
+      box-shadow: 0 0 8px rgba(137,209,133,0.2);
+    }
+
+    .activity-feed {
+      background: #1e1e1e;
+      border: 1px solid #3e3e42;
+      border-radius: 4px;
+      padding: 16px;
+      max-height: 400px;
+      overflow-y: auto;
+      font-size: 11px;
+    }
+
+    .activity-item {
+      padding: 8px;
+      margin-bottom: 8px;
+      border-left: 3px solid #3e3e42;
+      padding-left: 12px;
+      background: #252526;
+      border-radius: 4px;
+    }
+
+    .activity-item.success {
+      border-left-color: #89d185;
+    }
+
+    .activity-item.error {
+      border-left-color: #f48771;
+    }
+
+    .activity-item.info {
+      border-left-color: #4ec9b0;
+    }
+
+    .activity-item.warn {
+      border-left-color: #dcdcaa;
+    }
+
+    .activity-time {
+      color: #6a6a6a;
+      font-size: 10px;
+      margin-right: 8px;
+    }
+
+    .activity-message {
+      color: #d4d4d4;
+    }
+
+    .job-status-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .status-card {
+      background: #1e1e1e;
+      padding: 16px;
+      border: 1px solid #3e3e42;
+      border-radius: 6px;
+      text-align: center;
+    }
+
+    .status-card h3 {
+      color: #858585;
+      font-size: 11px;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+    }
+
+    .status-card .value {
+      font-size: 28px;
+      font-weight: 700;
+    }
+
+    .status-card.pending .value { color: #dcdcaa; }
+    .status-card.running .value { color: #4ec9b0; }
+    .status-card.completed .value { color: #89d185; }
+    .status-card.failed .value { color: #f48771; }
+    .status-card.dlq .value { color: #c586c0; }
+
+    .recent-jobs {
+      max-height: 300px;
+      overflow-y: auto;
+      border: 1px solid #3e3e42;
+      border-radius: 4px;
+      background: #1e1e1e;
+    }
+
+    .job-item {
+      padding: 12px;
+      border-bottom: 1px solid #3e3e42;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: background 0.2s;
+    }
+
+    .job-item:hover {
+      background: #252526;
+    }
+
+    .job-item:last-child {
+      border-bottom: none;
+    }
+
+    .job-info {
+      flex: 1;
+    }
+
+    .job-id {
+      font-family: monospace;
+      font-size: 11px;
+      color: #858585;
+      margin-bottom: 4px;
+    }
+
+    .job-status-badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 600;
+      margin-right: 8px;
+    }
+
+    .job-status-badge.pending { background: #252526; color: #dcdcaa; border: 1px solid #dcdcaa; }
+    .job-status-badge.running { background: #252526; color: #4ec9b0; border: 1px solid #4ec9b0; }
+    .job-status-badge.completed { background: #252526; color: #89d185; border: 1px solid #89d185; }
+    .job-status-badge.failed { background: #252526; color: #f48771; border: 1px solid #f48771; }
+    .job-status-badge.dlq { background: #252526; color: #c586c0; border: 1px solid #c586c0; }
+
+    .job-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-small {
+      padding: 4px 8px;
+      font-size: 10px;
+      background: #252526;
+      border: 1px solid #3e3e42;
+      color: #cccccc;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .btn-small:hover {
+      background: #2d2d30;
+      border-color: #858585;
+    }
+
+    .progress-indicator {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      margin-right: 8px;
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .progress-indicator.active {
+      background: #4ec9b0;
+    }
+
+    .empty {
+      text-align: center;
+      padding: 40px;
+      color: #6a6a6a;
+    }
+
+    .toast {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: #252526;
+      padding: 16px 24px;
+      border-radius: 8px;
+      border: 1px solid #3e3e42;
+      z-index: 2000;
+      animation: slideInRight 0.3s;
+      max-width: 400px;
+    }
+
+    @keyframes slideInRight {
+      from {
+        transform: translateX(400px);
+        opacity: 0;
+      }
+      to {
+        transform: translateX(0);
+        opacity: 1;
+      }
+    }
+
+    .toast.success {
+      border-color: #89d185;
+    }
+
+    .toast.error {
+      border-color: #f48771;
+    }
+
+    .toast-message {
+      color: #d4d4d4;
+      font-weight: 600;
+    }
+
+    .section-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .refresh-btn {
+      padding: 4px 8px;
+      font-size: 10px;
+      background: #1e1e1e;
+      border: 1px solid #3e3e42;
+      color: #858585;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .refresh-btn:hover {
+      background: #252526;
+      border-color: #858585;
+      color: #cccccc;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🧪 Testing & Monitoring Dashboard</h1>
+      <div class="nav">
+        <a href="/dashboard">Main Dashboard</a>
+        <a href="/dashboard/testing.html" class="active">Testing & Monitoring</a>
+      </div>
+    </div>
+
+    <div class="connection-bar">
+      <span class="status-indicator disconnected" id="connIndicator"></span>
+      <span id="connStatus" style="color: #858585; font-size: 12px;">Disconnected</span>
+      <input type="text" id="apiUrl" placeholder="API URL" value="http://localhost:3000">
+      <input type="text" id="apiKey" placeholder="API Key">
+      <button onclick="connect()">Connect</button>
+      <button onclick="refreshAll()" style="margin-left: auto;">🔄 Refresh All</button>
+    </div>
+
+    <div class="main-grid">
+      <!-- Left Column: Test Scenarios -->
+      <div class="card">
+        <h2>🎯 Test Scenarios</h2>
+        
+        <div class="scenario-grid">
+          <div class="scenario-btn" onclick="runScenario('success')">
+            <h3>✅ Success</h3>
+            <p>Normal completion</p>
+          </div>
+          <div class="scenario-btn" onclick="runScenario('retry')">
+            <h3>🔄 Retry</h3>
+            <p>Fail then succeed</p>
+          </div>
+          <div class="scenario-btn" onclick="runScenario('dlq')">
+            <h3>💀 DLQ</h3>
+            <p>Max attempts fail</p>
+          </div>
+          <div class="scenario-btn" onclick="runScenario('concurrency')">
+            <h3>⚡ Concurrency</h3>
+            <p>Limit test (5 max)</p>
+          </div>
+          <div class="scenario-btn" onclick="runScenario('ratelimit')">
+            <h3>🚦 Rate Limit</h3>
+            <p>10 jobs/min test</p>
+          </div>
+          <div class="scenario-btn" onclick="runScenario('idempotency')">
+            <h3>🔑 Idempotency</h3>
+            <p>Duplicate prevention</p>
+          </div>
+          <div class="scenario-btn" onclick="runScenario('multiple-workers')">
+            <h3>🔀 Multiple Workers</h3>
+            <p>Parallel processing</p>
+          </div>
+          <div class="scenario-btn" onclick="runScenario('persistence')">
+            <h3>💾 Persistence</h3>
+            <p>Survive restart</p>
+          </div>
+          <div class="scenario-btn" onclick="runScenario('data-transform')">
+            <h3>🔄 Data Transform</h3>
+            <p>Transform & normalize</p>
+          </div>
+          <div class="scenario-btn" onclick="runScenario('data-aggregate')">
+            <h3>📊 Data Aggregate</h3>
+            <p>Calculate statistics</p>
+          </div>
+        </div>
+
+        <h3 style="color: #858585; font-size: 14px; margin-top: 24px; margin-bottom: 12px;">Custom Job</h3>
+        <form id="customJobForm" onsubmit="handleCustomJob(event)">
+          <div class="form-group">
+            <label>Payload (JSON)</label>
+            <textarea id="customPayload" placeholder='{"operation": "aggregate", "data": [{"value": 100}, {"value": 200}]}'></textarea>
+            <small style="color: #6a6a6a; font-size: 11px; margin-top: 4px; display: block;">
+              Examples: {"operation": "transform", "data": [...]} | {"operation": "validate", "data": [...]} | {"operation": "aggregate", "data": [{"value": 100}]}
+            </small>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div class="form-group">
+              <label>Max Attempts</label>
+              <input type="number" id="customMaxAttempts" value="3" min="1" max="10">
+            </div>
+            <div class="form-group">
+              <label>Should Fail?</label>
+              <select id="shouldFail">
+                <option value="false">No</option>
+                <option value="true">Yes</option>
+              </select>
+            </div>
+          </div>
+          <button type="submit" class="btn primary" style="width: 100%;">Create Job</button>
+        </form>
+      </div>
+
+      <!-- Right Column: Activity & Status -->
+      <div class="card">
+        <div class="section-title">
+          <h2>📊 Live Status</h2>
+          <button class="refresh-btn" onclick="refreshMetrics()">Refresh</button>
+        </div>
+        
+        <div class="job-status-grid" id="statusGrid">
+          <div class="status-card pending">
+            <h3>Pending</h3>
+            <div class="value">-</div>
+          </div>
+          <div class="status-card running">
+            <h3>Running</h3>
+            <div class="value">-</div>
+          </div>
+          <div class="status-card completed">
+            <h3>Completed</h3>
+            <div class="value">-</div>
+          </div>
+          <div class="status-card failed">
+            <h3>Failed</h3>
+            <div class="value">-</div>
+          </div>
+          <div class="status-card dlq">
+            <h3>DLQ</h3>
+            <div class="value">-</div>
+          </div>
+        </div>
+
+        <h3 style="color: #858585; font-size: 14px; margin-top: 24px; margin-bottom: 12px;">Recent Jobs</h3>
+        <div class="recent-jobs" id="recentJobs">
+          <div class="empty">No jobs yet</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Activity Feed -->
+    <div class="card">
+      <div class="section-title">
+        <h2>📝 Activity Feed</h2>
+        <button class="refresh-btn" onclick="clearActivity()">Clear</button>
+      </div>
+      <div class="activity-feed" id="activityFeed">
+        <div class="activity-item info">
+          <span class="activity-time">[Ready]</span>
+          <span class="activity-message">Testing dashboard initialized. Connect to start testing.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/dashboard/testing.js"></script>
+</body>
+</html>
